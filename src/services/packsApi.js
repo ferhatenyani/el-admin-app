@@ -21,6 +21,10 @@ const processPackData = (data) => {
       description: pack.description,
       image: pack.books?.[0]?.id ? `${API_BASE_URL}/api/books/${pack.books[0].id}/cover` : null,
       coverUrl: pack.coverUrl, // Keep original for updates
+      // Pack photo (if one was uploaded); the version makes a replaced photo show up at once
+      photoUrl: pack.coverUrl
+        ? `${API_BASE_URL}/api/book-packs/${pack.id}/cover?v=${encodeURIComponent(pack.lastModifiedDate || '')}`
+        : null,
       price: pack.price,
       books: pack.books || [],
       deliveryFee: pack.deliveryFee,
@@ -180,9 +184,13 @@ export const createPack = async (packData) => {
   });
   formData.append('bookPack', packBlob);
 
-  // Add empty file as coverImage to satisfy backend requirement
-  const emptyFile = new File([''], '', { type: 'application/octet-stream' });
-  formData.append('coverImage', emptyFile);
+  // Pack photo if one was chosen, otherwise an empty file to satisfy the backend
+  if (packData.coverFile) {
+    formData.append('coverImage', packData.coverFile);
+  } else {
+    const emptyFile = new File([''], '', { type: 'application/octet-stream' });
+    formData.append('coverImage', emptyFile);
+  }
 
   // Interceptor will auto-detect FormData and remove Content-Type header
   const response = await api.post('/api/book-packs', formData);
@@ -207,6 +215,11 @@ export const updatePack = async (id, packData) => {
     type: 'application/json'
   });
   formData.append('bookPack', packBlob);
+
+  // New pack photo, only when one was chosen (the server keeps the current one otherwise)
+  if (packData.coverFile) {
+    formData.append('coverImage', packData.coverFile);
+  }
 
   // Interceptor will auto-detect FormData and remove Content-Type header
   const response = await api.put(`/api/book-packs/${id}`, formData);

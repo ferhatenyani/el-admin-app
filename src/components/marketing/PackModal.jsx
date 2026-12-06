@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Package, Search, Check, BookOpen, Lock, Info } from 'lucide-react';
+import { X, Package, Search, Check, BookOpen, Lock, Info, ImagePlus } from 'lucide-react';
 import MDEditor from '@uiw/react-md-editor';
 import '@uiw/react-md-editor/markdown-editor.css';
 import InlineMDInput from '../common/InlineMDInput';
@@ -8,6 +8,8 @@ import InlineMDPreview from '../common/InlineMDPreview';
 import useScrollLock from '../../hooks/useScrollLock';
 import { getBookCoverUrl } from '../../services/booksApi';
 import { stripMarkdown } from '../../utils/markdownUtils';
+
+const MAX_COVER_BYTES = 5 * 1024 * 1024; // server limit
 
 const PackModal = ({ isOpen, onClose, onSave, pack, availableBooks = [], saving = false }) => {
   const [formData, setFormData] = useState({
@@ -23,6 +25,9 @@ const PackModal = ({ isOpen, onClose, onSave, pack, availableBooks = [], saving 
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [failedImages, setFailedImages] = useState(new Set());
+  // Pack photo: a newly chosen file and its local preview
+  const [coverFile, setCoverFile] = useState(null);
+  const [coverPreview, setCoverPreview] = useState(null);
 
   // Lock background scroll when modal is open
   useScrollLock(isOpen);
@@ -61,7 +66,35 @@ const PackModal = ({ isOpen, onClose, onSave, pack, availableBooks = [], saving 
     setSearchQuery('');
     setActiveTab('catalog');
     setIsSubmitting(false);
+    setCoverFile(null);
   }, [pack, isOpen]);
+
+  // Local preview of the chosen photo (freed when it changes or the modal closes)
+  useEffect(() => {
+    if (!coverFile) {
+      setCoverPreview(null);
+      return undefined;
+    }
+    const url = URL.createObjectURL(coverFile);
+    setCoverPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [coverFile]);
+
+  const handleCoverChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErrors((prev) => ({ ...prev, cover: 'Choisissez une image (JPG, PNG ou WebP)' }));
+      return;
+    }
+    if (file.size > MAX_COVER_BYTES) {
+      setErrors((prev) => ({ ...prev, cover: "L'image dépasse 5 Mo" }));
+      return;
+    }
+    setErrors((prev) => ({ ...prev, cover: '' }));
+    setCoverFile(file);
+  };
 
   // Split books by visibleInCatalog
   const catalogBooks = React.useMemo(() => {
@@ -159,6 +192,7 @@ const PackModal = ({ isOpen, onClose, onSave, pack, availableBooks = [], saving 
         books: formData.books,
         automaticDeliveryFee: formData.automaticDeliveryFee,
         deliveryFee: formData.automaticDeliveryFee ? 0 : (parseFloat(formData.deliveryFee) || 0),
+        coverFile,
       };
 
       // Call onSave with pack data
@@ -281,6 +315,46 @@ const PackModal = ({ isOpen, onClose, onSave, pack, availableBooks = [], saving 
                     >
                       {errors.description}
                     </motion.p>
+                  )}
+                </div>
+
+                {/* Pack photo (optional) */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Photo du pack <span className="text-gray-400 font-normal">(optionnelle)</span>
+                  </label>
+                  <div className="flex items-center gap-4">
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded-lg border border-gray-300 bg-gray-50 overflow-hidden flex items-center justify-center">
+                      {coverPreview || pack?.photoUrl ? (
+                        <img src={coverPreview || pack.photoUrl} alt="Photo du pack" className="w-full h-full object-cover" />
+                      ) : (
+                        <ImagePlus className="w-8 h-8 text-gray-400" />
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2 min-w-0">
+                      <div className="flex flex-wrap gap-2">
+                        <label className="cursor-pointer px-3 py-2 text-xs font-semibold rounded-lg border border-green-600 text-green-700 hover:bg-green-50 transition-colors">
+                          {coverPreview || pack?.photoUrl ? 'Changer la photo' : 'Choisir une photo'}
+                          <input type="file" accept="image/*" className="hidden" onChange={handleCoverChange} />
+                        </label>
+                        {coverFile && (
+                          <button
+                            type="button"
+                            onClick={() => setCoverFile(null)}
+                            className="px-3 py-2 text-xs font-medium rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 transition-colors"
+                          >
+                            Annuler le choix
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-500">
+                        JPG, PNG ou WebP, 5 Mo max. Format carré conseillé (ex. 1200 × 1200).
+                        Sans photo, la boutique affiche une étagère avec les livres du pack.
+                      </p>
+                    </div>
+                  </div>
+                  {errors.cover && (
+                    <p className="text-red-600 text-xs mt-1.5 font-medium">{errors.cover}</p>
                   )}
                 </div>
 
