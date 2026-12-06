@@ -87,8 +87,8 @@ const PackModal = ({ isOpen, onClose, onSave, pack, availableBooks = [], saving 
     if (!searchLower) return pool;
     return pool.filter(book => {
       const title = book.title || '';
-      const author = book.author?.name || book.author || '';
-      return title.toLowerCase().includes(searchLower) || author.toLowerCase().includes(searchLower);
+      const author = typeof book.author === 'string' ? book.author : book.author?.name || '';
+      return String(title).toLocaleLowerCase().includes(searchLower) || String(author).toLocaleLowerCase().includes(searchLower);
     });
   }, [activeTab, catalogBooks, packOnlyBooks, searchQuery]);
 

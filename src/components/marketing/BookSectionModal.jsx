@@ -46,17 +46,29 @@ const BookSectionModal = ({ isOpen, onClose, onSave, section, availableBooks, av
     setActiveTab('books');
   }, [section, isOpen, maxPosition]);
 
+  // Match accents consistently and tolerate the different author shapes returned by APIs.
+  const normalizeSearchText = (value) => String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    .trim();
+  const normalizedQuery = normalizeSearchText(searchQuery);
+
   // Filter books based on search query
   const filteredBooks = (availableBooks || []).filter(book => {
-    const authorName = typeof book?.author === 'string' ? book.author : book?.author?.name || '';
-    return book?.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      authorName.toLowerCase().includes(searchQuery.toLowerCase());
+    const author = book?.author;
+    const authorName = typeof author === 'string' ? author : author?.name;
+    return [book?.title, authorName].some(value => normalizeSearchText(value).includes(normalizedQuery));
   });
 
   // Filter packs based on search query
   const filteredPacks = (availablePacks || []).filter(pack => {
-    return pack?.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      pack?.name?.toLowerCase().includes(searchQuery.toLowerCase());
+    const packBooks = Array.isArray(pack?.books) ? pack.books : [];
+    const searchableText = [pack?.title, pack?.name, pack?.description, ...packBooks.flatMap(book => {
+      const author = book?.author;
+      return [book?.title, typeof author === 'string' ? author : author?.name];
+    })];
+    return searchableText.some(value => normalizeSearchText(value).includes(normalizedQuery));
   });
 
   const handleToggleBook = (book) => {
