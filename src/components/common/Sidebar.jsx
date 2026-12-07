@@ -4,10 +4,21 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useUnreadCount } from '../../hooks/useWhatsapp';
+import { useQuery } from '@tanstack/react-query';
+import { getBadge } from '../../services/searchAnalyticsApi';
 
 const Sidebar = ({ isOpen, onClose }) => {
   const { logout } = useAuth();
   const { data: unread = 0 } = useUnreadCount();
+  // Searches waiting in the Recherches inbox; the menu keeps working if this call fails
+  const { data: searchBadge } = useQuery({
+    queryKey: ['search-logs', 'badge'],
+    queryFn: ({ signal }) => getBadge(signal),
+    refetchInterval: 5 * 60 * 1000,
+    refetchOnWindowFocus: false, // the count is costly to compute and changes slowly
+    retry: false,
+  });
+  const searchesToTreat = searchBadge?.count ?? 0;
 
   const navItems = [
     { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Tableau de bord' },
@@ -79,6 +90,14 @@ const Sidebar = ({ isOpen, onClose }) => {
                   {unread > 99 ? '99+' : unread}
                 </span>
               )}
+              {to === '/admin/recherches' && searchesToTreat > 0 && (
+                <span
+                  className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-semibold text-white"
+                  title={`${searchesToTreat} recherche${searchesToTreat > 1 ? 's' : ''} à traiter`}
+                >
+                  {searchesToTreat > 99 ? '99+' : searchesToTreat}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -140,6 +159,14 @@ const Sidebar = ({ isOpen, onClose }) => {
               {to === '/admin/whatsapp' && unread > 0 && (
                 <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-600 px-1.5 text-[11px] font-semibold text-white">
                   {unread > 99 ? '99+' : unread}
+                </span>
+              )}
+              {to === '/admin/recherches' && searchesToTreat > 0 && (
+                <span
+                  className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[11px] font-semibold text-white"
+                  title={`${searchesToTreat} recherche${searchesToTreat > 1 ? 's' : ''} à traiter`}
+                >
+                  {searchesToTreat > 99 ? '99+' : searchesToTreat}
                 </span>
               )}
             </NavLink>

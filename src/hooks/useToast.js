@@ -5,9 +5,10 @@ let toastId = 0;
 export const useToast = () => {
   const [toasts, setToasts] = useState([]);
 
-  const showToast = useCallback(({ type = 'success', title, message, duration = 5000 }) => {
+  /** action (optional): { label, onClick } rendered as a button in the toast, e.g. « Annuler » */
+  const showToast = useCallback(({ type = 'success', title, message, duration = 5000, action }) => {
     const id = toastId++;
-    const newToast = { id, type, title, message };
+    const newToast = { id, type, title, message, action };
 
     setToasts((prev) => [...prev, newToast]);
 

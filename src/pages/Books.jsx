@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import BooksTable from '../components/books/BooksTable';
 import BookForm from '../components/books/BookForm';
 import BookViewModal from '../components/books/BookViewModal';
@@ -21,12 +22,16 @@ const Books = () => {
     totalElements: 0,
     totalPages: 0,
   });
-  const [searchQuery, setSearchQuery] = useState('');
+  // ?search=… pre-fills the search box (links from the Recherches page)
+  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(window.location.search).get('search') || '');
   const [loading, setLoading] = useState(true);
   const [filterLoading, setFilterLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingBook, setEditingBook] = useState(null);
+  // Creation pre-fill from a link such as /admin/books?create=1&title=… (Recherches page)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [createPrefill, setCreatePrefill] = useState(null);
   const [sortBy, setSortBy] = useState('date_desc');
   const [statusFilter, setStatusFilter] = useState('all');
   const [visibilityFilter, setVisibilityFilter] = useState('all');
@@ -182,11 +187,24 @@ const Books = () => {
     setViewingBook(book);
   };
 
+  // ?create=1&title=… opens the creation form pre-filled, then cleans the URL
+  useEffect(() => {
+    if (searchParams.get('create') !== '1') return;
+    setEditingBook(null);
+    setCreatePrefill({ title: searchParams.get('title') || '' });
+    setIsFormOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('create');
+    next.delete('title');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   /**
    * Open form for adding new book
    */
   const handleAddBook = () => {
     setEditingBook(null);
+    setCreatePrefill(null);
     setIsFormOpen(true);
   };
 
@@ -432,9 +450,11 @@ const Books = () => {
         onClose={() => {
           setIsFormOpen(false);
           setEditingBook(null);
+          setCreatePrefill(null);
         }}
         onSubmit={handleSubmitForm}
         initialData={editingBook}
+        prefill={createPrefill}
       />
 
       <ConfirmDeleteModal

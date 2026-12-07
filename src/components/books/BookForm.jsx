@@ -26,7 +26,10 @@ const LANGUAGE_FORM_TO_CODE = {
   'ARABIC': 'AR'
 };
 
-const BookForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
+/**
+ * @param prefill - creation only: fields to pre-fill (e.g. { title } from the Recherches page)
+ */
+const BookForm = ({ isOpen, onClose, onSubmit, initialData = null, prefill = null }) => {
   const [formData, setFormData] = useState({
     title: '',
     authorId: null,
@@ -139,7 +142,7 @@ const BookForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
       setFormData(normalizedData);
     } else {
       setFormData({
-        title: '',
+        title: prefill?.title || '',
         authorId: null,
         categoryId: null,
         language: '',
@@ -160,6 +163,7 @@ const BookForm = ({ isOpen, onClose, onSubmit, initialData = null }) => {
     setErrors({});
     setImageRemoved(false); // Reset image removal state when modal opens/closes
     setIsSubmitting(false); // Reset submitting state when modal opens/closes
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- prefill is read when the modal opens
   }, [initialData, isOpen]);
 
   const handleChange = (e) => {

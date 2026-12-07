@@ -56,6 +56,18 @@ const Toast = ({ toast, onClose }) => {
           <p className={`${style.text} text-xs sm:text-sm break-words`}>
             {toast.message}
           </p>
+          {toast.action && (
+            <button
+              type="button"
+              onClick={() => {
+                toast.action.onClick();
+                onClose(toast.id);
+              }}
+              className={`${style.title} mt-1.5 text-xs sm:text-sm font-semibold underline underline-offset-2 hover:opacity-80`}
+            >
+              {toast.action.label}
+            </button>
+          )}
         </div>
 
         <button

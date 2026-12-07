@@ -27,6 +27,13 @@ const ERROR_MESSAGES = {
   'error.taginactive': "Impossible d'assigner un tag inactif.",
   'error.bookpackinactive': "Impossible d'assigner un pack inactif.",
 
+  // Recherches (search analytics)
+  'error.synonymselforchain': "Ce synonyme créerait une boucle : la cible est déjà un terme redirigé, ou ce terme est déjà la cible d'un autre synonyme.",
+  'error.synonymexists': 'Ce terme a déjà un synonyme. Supprimez-le avant d\'en ajouter un autre.',
+  'error.synonymempty': 'Indiquez le terme et ce qu\'il doit trouver.',
+  'error.termstatusrequired': 'Terme ou statut manquant.',
+  'error.termrequired': 'Terme manquant.',
+
   // Book packs
   'error.titleexists': 'Un pack avec ce titre existe déjà.',
   'error.minbooks': 'Un pack doit contenir au moins 2 livres.',
