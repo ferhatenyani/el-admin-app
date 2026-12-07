@@ -1,8 +1,29 @@
 import { motion } from 'framer-motion';
 import { Eye, Search } from 'lucide-react';
-import { formatDate } from '../../utils/format';
+import { formatCurrency, formatDate } from '../../utils/format';
 import CustomSelect from '../common/CustomSelect';
 import Pagination from '../common/Pagination';
+
+// Orders attributed to the account (linked, same phone or same e-mail), not counting cancelled ones.
+const OrdersSummary = ({ user }) => {
+  const count = user.totalOrders ?? 0;
+  if (count === 0) {
+    return <span className="text-sm text-gray-400">Aucune</span>;
+  }
+  return (
+    <div>
+      <div className="text-sm font-semibold text-gray-900">
+        {count} commande{count > 1 ? 's' : ''}
+        {user.inProgressOrders > 0 && (
+          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+            {user.inProgressOrders} en cours
+          </span>
+        )}
+      </div>
+      <div className="text-xs text-gray-500">{formatCurrency(user.totalSpent ?? 0)} payés</div>
+    </div>
+  );
+};
 
 const UsersTable = ({
   users,
@@ -101,6 +122,9 @@ const UsersTable = ({
                   Inscrit
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Commandes
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Statut
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -126,6 +150,9 @@ const UsersTable = ({
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                       {formatDate(user.createdDate)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <OrdersSummary user={user} />
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <button
@@ -172,6 +199,9 @@ const UsersTable = ({
                 <div>
                   <h3 className="font-medium text-gray-900">{fullName}</h3>
                   <p className="text-sm text-gray-600 mt-1">{user.email || 'N/A'}</p>
+                  <div className="mt-2">
+                    <OrdersSummary user={user} />
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-gray-200">

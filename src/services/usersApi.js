@@ -4,6 +4,18 @@ import { createApiClient } from './apiClient';
 const api = createApiClient();
 
 /**
+ * Get the orders of a customer account, most recent first, with their books.
+ * Includes guest orders placed with the account's phone number or e-mail.
+ * @param {string} userId - The user ID
+ * @param {AbortSignal} signal - Abort signal for cancellation
+ * @returns {Promise<Array>} Orders: { id, uniqueId, status, createdAt, totalAmount, shippingCost, wilaya, city, matchedBy, items[] }
+ */
+export const getUserOrders = async (userId, signal = null) => {
+  const response = await api.get(`/api/admin/users/${encodeURIComponent(userId)}/orders`, { signal });
+  return response.data;
+};
+
+/**
  * Get all app users with pagination
  * @param {Object} params - Query parameters
  * @param {number} params.page - Page number (0-indexed)
@@ -85,6 +97,7 @@ export const exportUsers = async (params = {}) => {
 
 export default {
   getUsers,
+  getUserOrders,
   toggleUserActivation,
   exportUsers,
 };

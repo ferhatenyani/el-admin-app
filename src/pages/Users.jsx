@@ -189,7 +189,8 @@ const Users = () => {
       name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.login || user.email,
       joinedDate: user.createdDate,
       active: user.activated !== false,
-      // Order stats come from the backend (active + DELIVERED orders).
+      // Order stats come from the backend: every order attributed to the account
+      // (linked, same phone or same e-mail); totalSpent counts delivered orders only.
       totalOrders: user.totalOrders ?? 0,
       totalSpent: user.totalSpent ?? 0,
     };
