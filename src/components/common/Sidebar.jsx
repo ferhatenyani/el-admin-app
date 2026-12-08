@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, BookOpen, ShoppingCart, Users, X, LogOut, Megaphone, Search, MessageCircle } from 'lucide-react';
+import { LayoutDashboard, BookOpen, ShoppingCart, Users, X, LogOut, Megaphone, Search, MessageCircle, MailCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -27,6 +27,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { to: '/admin/whatsapp', icon: MessageCircle, label: 'WhatsApp' },
     { to: '/admin/users', icon: Users, label: 'Utilisateurs' },
     { to: '/admin/marketing', icon: Megaphone, label: 'Marketing' },
+    { to: '/admin/abonnes', icon: MailCheck, label: 'Abonnés' },
     { to: '/admin/recherches', icon: Search, label: 'Recherches' },
   ];
 
