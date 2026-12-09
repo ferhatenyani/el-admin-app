@@ -615,6 +615,11 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                               <tr key={index} className="hover:bg-gray-50/60 transition-colors">
                                 <td className="px-4 lg:px-5 py-3.5 text-sm font-medium text-gray-900">
                                   {item.title || item.bookTitle || item.bookPackTitle || 'N/A'}
+                                  {item.chosenBooks && (
+                                    <p className="mt-1 text-xs font-normal text-purple-800">
+                                      <span className="font-semibold">Livres choisis :</span> {item.chosenBooks}
+                                    </p>
+                                  )}
                                 </td>
                                 <td className="px-4 lg:px-5 py-3.5">
                                   <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${
@@ -673,9 +678,16 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                       (order.items || order.orderItems).map((item, index) => (
                         <div key={index} className="bg-white border border-gray-200 rounded-lg p-3 space-y-2">
                           <div className="flex items-start justify-between gap-2">
-                            <h4 className="text-xs font-bold text-gray-900 flex-1 break-words">
-                              {item.title || item.bookTitle || item.bookPackTitle || 'N/A'}
-                            </h4>
+                            <div className="flex-1 min-w-0">
+                              <h4 className="text-xs font-bold text-gray-900 break-words">
+                                {item.title || item.bookTitle || item.bookPackTitle || 'N/A'}
+                              </h4>
+                              {item.chosenBooks && (
+                                <p className="mt-1 text-[11px] text-purple-800 break-words">
+                                  <span className="font-semibold">Livres choisis :</span> {item.chosenBooks}
+                                </p>
+                              )}
+                            </div>
                             <span className={`px-2 py-0.5 text-[10px] font-medium rounded-full flex-shrink-0 ${
                               item.itemType === 'BOOK' ? 'text-blue-700 bg-blue-100' : 'text-purple-700 bg-purple-100'
                             }`}>
