@@ -189,6 +189,8 @@ export const calculateDeliveryFee = async (request) => {
  */
 export const ORDER_STATUS = {
   PENDING: 'PENDING',
+  CALLBACK: 'CALLBACK',
+  NO_ANSWER: 'NO_ANSWER',
   CONFIRMED: 'CONFIRMED',
   SHIPPED: 'SHIPPED',
   DELIVERED: 'DELIVERED',

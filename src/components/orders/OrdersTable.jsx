@@ -10,6 +10,8 @@ import StatusChangeModal from './StatusChangeModal';
 // Status options for inline editing (same as OrderDetailsModal)
 const statusOptions = [
   { value: 'pending', label: 'En attente' },
+  { value: 'callback', label: 'À rappeler' },
+  { value: 'no_answer', label: 'Ne répond jamais' },
   { value: 'confirmed', label: 'Confirmé' },
   { value: 'shipped', label: 'Expédié' },
   { value: 'delivered', label: 'Livré' },
@@ -21,6 +23,10 @@ const getStatusColor = (status) => {
   switch (status) {
     case 'pending':
       return 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200';
+    case 'callback':
+      return 'bg-orange-100 text-orange-800 hover:bg-orange-200';
+    case 'no_answer':
+      return 'bg-slate-200 text-slate-700 hover:bg-slate-300';
     case 'confirmed':
       return 'bg-blue-100 text-blue-800 hover:bg-blue-200';
     case 'shipped':
@@ -132,6 +138,8 @@ const OrdersTable = ({
   const filterStatusOptions = [
     { value: 'all', label: 'Tous les statuts' },
     { value: 'pending', label: 'En attente' },
+    { value: 'callback', label: 'À rappeler' },
+    { value: 'no_answer', label: 'Ne répond jamais' },
     { value: 'confirmed', label: 'Confirmé' },
     { value: 'shipped', label: 'Expédié' },
     { value: 'delivered', label: 'Livré' },

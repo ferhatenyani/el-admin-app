@@ -59,6 +59,8 @@ const Dashboard = () => {
         const mapStatus = (backendStatus) => {
           const statusMap = {
             'PENDING': 'pending',
+            'CALLBACK': 'callback',
+            'NO_ANSWER': 'no_answer',
             'CONFIRMED': 'confirmed',
             'SHIPPED': 'shipped',
             'DELIVERED': 'delivered',

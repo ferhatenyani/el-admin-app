@@ -4,6 +4,16 @@ const statusConfig = {
     textColor: 'text-yellow-800',
     label: 'En attente',
   },
+  callback: {
+    bgColor: 'bg-orange-100',
+    textColor: 'text-orange-800',
+    label: 'À rappeler',
+  },
+  no_answer: {
+    bgColor: 'bg-slate-200',
+    textColor: 'text-slate-700',
+    label: 'Ne répond jamais',
+  },
   confirmed: {
     bgColor: 'bg-purple-100',
     textColor: 'text-purple-800',

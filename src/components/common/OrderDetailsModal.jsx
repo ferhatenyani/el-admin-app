@@ -20,6 +20,20 @@ const statusConfig = {
     dot: 'bg-amber-400',
     label: 'En attente',
   },
+  callback: {
+    bg: 'bg-orange-50',
+    text: 'text-orange-700',
+    border: 'border-orange-200',
+    dot: 'bg-orange-400',
+    label: 'À rappeler',
+  },
+  no_answer: {
+    bg: 'bg-slate-100',
+    text: 'text-slate-700',
+    border: 'border-slate-300',
+    dot: 'bg-slate-500',
+    label: 'Ne répond jamais',
+  },
   confirmed: {
     bg: 'bg-indigo-50',
     text: 'text-indigo-700',
@@ -52,6 +66,8 @@ const statusConfig = {
 
 const statusOptions = [
   { value: 'pending', label: 'En attente' },
+  { value: 'callback', label: 'À rappeler' },
+  { value: 'no_answer', label: 'Ne répond jamais' },
   { value: 'confirmed', label: 'Confirmé' },
   { value: 'shipped', label: 'Expédié' },
   { value: 'delivered', label: 'Livré' },
