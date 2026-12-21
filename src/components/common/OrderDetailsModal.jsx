@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, MapPin, Pencil, Save, Loader2, RotateCcw } from 'lucide-react';
+import { X, MapPin, Pencil, Save, Loader2, RotateCcw, Phone, AlertTriangle } from 'lucide-react';
 import OrderOriginBadge from '../orders/OrderOriginBadge';
-import { formatCurrency, formatDateTime } from '../../utils/format';
+import OrderItemsEditor from '../orders/OrderItemsEditor';
+import { toEditableItems, toItemsPayload, itemsSubtotal, itemsError } from '../orders/orderItems';
+import { formatCurrency, formatDateTime, formatPhone } from '../../utils/format';
 import useScrollLock from '../../hooks/useScrollLock';
 import CustomSelect from './CustomSelect';
 import { getStopDeskById } from '../../services/relayPointsApi';
@@ -174,6 +176,8 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({});
+  const [items, setItems] = useState([]);
+  const itemsRef = useRef(null);
   const [stopDesk, setStopDesk] = useState(null);
   const [loadingStopDesk, setLoadingStopDesk] = useState(false);
   const [availableCities, setAvailableCities] = useState([]);
@@ -197,6 +201,7 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
       status: order.status || 'pending',
       stopDeskId: order.stopDeskId || null,
     });
+    setItems(toEditableItems(order.items || order.orderItems));
     if (order.wilaya) {
       setAvailableCities(wilayaData[order.wilaya] || []);
     }
@@ -262,6 +267,12 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
     setForm(prev => ({ ...prev, [field]: value }));
   };
 
+  // The fields above grow when they become editable: keep the articles in view
+  const editItems = () => {
+    setEditing(true);
+    requestAnimationFrame(() => itemsRef.current?.scrollIntoView({ block: 'start' }));
+  };
+
   const handleCancel = () => {
     initForm(order);
     setEditing(false);
@@ -272,7 +283,7 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
     if (!onSaveOrder) return;
     setSaving(true);
     try {
-      await onSaveOrder(order.id, form);
+      await onSaveOrder(order.id, { ...form, ...(itemsChanged && { items: toItemsPayload(items) }) });
       setEditing(false);
     } catch {
       // error handled by parent
@@ -282,13 +293,6 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
   };
 
   const handleRecalculateShipping = async () => {
-    const items = (order.items || order.orderItems || []).map(item => ({
-      bookId: item.bookId || null,
-      bookPackId: item.bookPackId || null,
-      quantity: item.quantity,
-      itemType: item.itemType,
-    }));
-
     if (!form.wilaya || items.length === 0) return;
 
     setShippingFeeError('');
@@ -298,7 +302,7 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
         wilaya: form.wilaya,
         city: form.city || undefined,
         isStopDesk: form.shippingMethod === SHIPPING_METHOD.SHIPPING_PROVIDER,
-        items,
+        items: items.map(({ bookId, bookPackId, quantity, itemType }) => ({ bookId, bookPackId, quantity: Number(quantity) || 1, itemType })),
       });
       if (result.success) {
         updateField('shippingCost', result.fee);
@@ -311,8 +315,17 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
     }
   };
 
+  // Articles: their changes are saved only when there are some
+  const itemsChanged =
+    JSON.stringify(toItemsPayload(items)) !== JSON.stringify(toItemsPayload(toEditableItems(order.items || order.orderItems)));
+  const itemsProblem = itemsChanged ? itemsError(items) : '';
+  // Once delivered, the stock has been counted with the current articles: the API refuses to change them
+  const itemsLocked = order.status === 'delivered';
+  const hasParcel = Boolean(order.trackingNumber);
+
   // Determine if form has changes
   const hasChanges = () => {
+    if (itemsChanged) return true;
     const original = {
       fullName: order.customer || order.fullName || '',
       phone: order.phone || '',
@@ -332,6 +345,13 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
   const isPointDeRetrait = form.shippingMethod === SHIPPING_METHOD.SHIPPING_PROVIDER;
 
   const cityOptions = availableCities.map(c => ({ value: c, label: c }));
+
+  const canSave = !saving && hasChanges() && !itemsProblem;
+
+  // Amounts shown: those of the order, or what they become with the changes being made
+  const shippingCost = (editing ? form.shippingCost : order.shippingCost) || 0;
+  const subtotal = editing && itemsChanged ? itemsSubtotal(items) : (order.total || order.totalAmount || 0) - (order.shippingCost || 0);
+  const total = subtotal + shippingCost;
 
   const modalContent = (
     <AnimatePresence>
@@ -411,7 +431,7 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                               type="text"
                               value={form.phone}
                               onChange={e => updateField('phone', e.target.value)}
-                              className={inputClass}
+                              className={inputClass.replace('text-sm', 'text-xl font-bold')}
                               placeholder="0XXXXXXXXX"
                             />
                           </EditRow>
@@ -429,7 +449,20 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                         <>
                           <ViewRow label="Nom complet" value={order.customer || order.fullName} valueClass="font-bold text-gray-900" />
                           <div className="border-t border-gray-200" />
-                          <ViewRow label="Téléphone" value={order.phone} />
+                          <div className="flex flex-col xs:flex-row xs:justify-between xs:items-center gap-1 xs:gap-4">
+                            <span className="text-sm text-gray-500 flex-shrink-0">Téléphone</span>
+                            {order.phone ? (
+                              <a
+                                href={`tel:${order.phone}`}
+                                className="flex items-center gap-2.5 text-[1.7rem] sm:text-3xl leading-tight font-extrabold text-gray-900 tabular-nums whitespace-nowrap hover:text-blue-600 transition-colors self-start xs:self-auto"
+                              >
+                                <Phone className="w-6 h-6 text-blue-600 flex-shrink-0" aria-hidden="true" />
+                                {formatPhone(order.phone)}
+                              </a>
+                            ) : (
+                              <span className="text-sm font-semibold text-gray-900">N/A</span>
+                            )}
+                          </div>
                           <div className="border-t border-gray-200" />
                           <ViewRow label="Email" value={order.customerEmail || order.email} valueClass="font-semibold text-blue-600" />
                         </>
@@ -607,10 +640,56 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                   </div>
                 </div>
 
-                {/* ── Order Items (always read-only) ── */}
-                <div className="mt-5 lg:mt-6">
-                  <h3 className="text-xs font-bold text-gray-900 mb-3 uppercase tracking-wider">Articles commandés</h3>
+                {/* ── Order Items ── */}
+                <div ref={itemsRef} className="mt-5 lg:mt-6 scroll-mt-4">
+                  <div className="flex items-center justify-between gap-3 mb-3">
+                    <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Articles commandés</h3>
+                    {onSaveOrder && !editing && !itemsLocked && (
+                      <button
+                        type="button"
+                        onClick={editItems}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Modifier les articles
+                      </button>
+                    )}
+                  </div>
 
+                  {editing && hasParcel && !itemsLocked && (
+                    <div className="mb-3 flex gap-2.5 p-3 text-sm text-amber-900 bg-amber-50 border border-amber-300 rounded-lg" role="note">
+                      <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" aria-hidden="true" />
+                      <p>
+                        <strong>Le colis est déjà créé chez {order.shippingProvider === SHIPPING_PROVIDER.ZR ? 'ZR Express' : 'Yalidine'}</strong> (suivi {order.trackingNumber}).
+                        Vos changements ne lui sont pas envoyés : corrigez aussi les articles et le montant sur le site du transporteur, sinon le livreur demandera l'ancien montant.
+                      </p>
+                    </div>
+                  )}
+                  {editing && itemsLocked && (
+                    <p className="mb-3 text-sm text-gray-600">Commande livrée : les articles ne peuvent plus être modifiés, le stock a déjà été compté.</p>
+                  )}
+
+                  {editing && !itemsLocked ? (
+                    <>
+                      <OrderItemsEditor items={items} onChange={setItems} />
+                      {itemsProblem && <p className="mt-2 text-sm font-medium text-red-600" role="alert">{itemsProblem}</p>}
+                      <dl className="mt-3 p-4 lg:px-5 space-y-2 border border-gray-200 rounded-xl bg-gradient-to-r from-blue-50/80 to-purple-50/80">
+                        <div className="flex justify-between text-sm font-semibold text-gray-600">
+                          <dt>Sous-total</dt>
+                          <dd className="font-bold text-gray-900">{formatCurrency(subtotal)}</dd>
+                        </div>
+                        <div className="flex justify-between text-sm font-semibold text-gray-600">
+                          <dt>Frais de livraison</dt>
+                          <dd className="font-bold text-green-600">{formatCurrency(shippingCost)}</dd>
+                        </div>
+                        <div className="flex justify-between pt-2 border-t-2 border-gray-200 text-base font-bold text-gray-900">
+                          <dt>Montant total</dt>
+                          <dd className="font-extrabold text-blue-600">{formatCurrency(total)}</dd>
+                        </div>
+                      </dl>
+                    </>
+                  ) : (
+                  <>
                   {/* Desktop table */}
                   <div className="hidden sm:block border border-gray-200 rounded-xl overflow-hidden">
                     <div className="overflow-x-auto">
@@ -664,23 +743,19 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                           <tr>
                             <td colSpan="5" className="px-4 lg:px-5 py-2.5 text-sm font-semibold text-gray-600 text-right">Sous-total</td>
                             <td className="px-4 lg:px-5 py-2.5 text-sm font-bold text-gray-900 text-right">
-                              {formatCurrency((order.total || order.totalAmount || 0) - (editing ? form.shippingCost : (order.shippingCost || 0)))}
+                              {formatCurrency(subtotal)}
                             </td>
                           </tr>
                           <tr>
                             <td colSpan="5" className="px-4 lg:px-5 py-2.5 text-sm font-semibold text-gray-600 text-right">Frais de livraison</td>
                             <td className="px-4 lg:px-5 py-2.5 text-sm font-bold text-green-600 text-right">
-                              {formatCurrency(editing ? form.shippingCost : (order.shippingCost || 0))}
+                              {formatCurrency(shippingCost)}
                             </td>
                           </tr>
                           <tr className="border-t-2 border-gray-200">
                             <td colSpan="5" className="px-4 lg:px-5 py-3 text-base font-bold text-gray-900 text-right">Montant total</td>
                             <td className="px-4 lg:px-5 py-3 text-base font-extrabold text-blue-600 text-right">
-                              {formatCurrency(
-                                editing
-                                  ? ((order.total || order.totalAmount || 0) - (order.shippingCost || 0)) + form.shippingCost
-                                  : (order.total || order.totalAmount || 0)
-                              )}
+                              {formatCurrency(total)}
                             </td>
                           </tr>
                         </tfoot>
@@ -741,27 +816,25 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                       <div className="flex justify-between items-center">
                         <span className="text-xs font-medium text-gray-700">Sous-total</span>
                         <span className="text-xs font-bold text-gray-900">
-                          {formatCurrency((order.total || order.totalAmount || 0) - (editing ? form.shippingCost : (order.shippingCost || 0)))}
+                          {formatCurrency(subtotal)}
                         </span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-xs font-medium text-gray-700">Frais de livraison</span>
                         <span className="text-xs font-bold text-green-600">
-                          {formatCurrency(editing ? form.shippingCost : (order.shippingCost || 0))}
+                          {formatCurrency(shippingCost)}
                         </span>
                       </div>
                       <div className="border-t-2 border-gray-300 pt-2 flex justify-between items-center">
                         <span className="text-sm font-bold text-gray-900">Montant total</span>
                         <span className="text-sm font-extrabold text-blue-600">
-                          {formatCurrency(
-                            editing
-                              ? ((order.total || order.totalAmount || 0) - (order.shippingCost || 0)) + form.shippingCost
-                              : (order.total || order.totalAmount || 0)
-                          )}
+                          {formatCurrency(total)}
                         </span>
                       </div>
                     </div>
                   </div>
+                  </>
+                  )}
                 </div>
 
                 {/* ── Status ── */}
@@ -812,10 +885,10 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                       </button>
                       <button
                         onClick={handleSave}
-                        disabled={saving || !hasChanges()}
+                        disabled={!canSave}
                         className={`
                           w-full xs:w-auto px-5 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 flex items-center justify-center gap-2
-                          ${saving || !hasChanges()
+                          ${!canSave
                             ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                             : 'bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:from-blue-700 hover:to-purple-700 shadow-md hover:shadow-lg'
                           }

@@ -213,6 +213,10 @@ const Orders = () => {
 
   const handleSaveOrder = async (orderId, formData) => {
     try {
+      // Articles first: a parcel created by the status change below must carry the new articles and amount
+      if (formData.items) {
+        await ordersApi.updateOrderItems(orderId, formData.items);
+      }
       const fullOrder = await ordersApi.getOrderById(orderId);
 
       const updatedOrder = await ordersApi.updateOrder(orderId, {

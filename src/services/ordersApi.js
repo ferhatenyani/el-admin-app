@@ -125,6 +125,18 @@ export const updateOrder = async (id, orderData) => {
 };
 
 /**
+ * Replace the articles of an order; the API recomputes its total
+ * Only admins can change them, and not once the order is delivered
+ * @param {number} id - Order ID
+ * @param {Array} items - Every article the order must have: { id?, itemType, bookId | bookPackId, quantity, unitPrice, chosenBookIds? }
+ * @returns {Promise} Updated order data
+ */
+export const updateOrderItems = async (id, items) => {
+  const response = await api.put(`/api/orders/${id}/items`, items);
+  return response.data;
+};
+
+/**
  * Get current user's orders
  * Returns only orders belonging to the authenticated user
  * @returns {Promise} Array of user's orders
@@ -258,6 +270,7 @@ export default {
   getOrderById,
   createOrder,
   updateOrder,
+  updateOrderItems,
   deleteOrder,
   getCurrentUserOrders,
   updateOrderStatus,
