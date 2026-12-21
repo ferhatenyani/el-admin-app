@@ -61,3 +61,16 @@ export const toItemsPayload = (items) =>
     unitPrice: Number(item.unitPrice),
     ...(item.picks && { chosenBookIds: item.picks }),
   }));
+
+/** The ordered items on one line, to paste into the carrier's form: « 2 × Titre + Pack … (livres choisis) ». */
+export const itemsForCopy = (orderItems) =>
+  (orderItems || [])
+    .map((item) => {
+      const title = stripMarkdown(item.title || item.bookTitle || item.bookPackTitle || '').trim();
+      if (!title) return '';
+      const quantity = Number(item.quantity) || 1;
+      const picks = item.chosenBooks ? ` (${item.chosenBooks})` : '';
+      return `${quantity > 1 ? `${quantity} × ` : ''}${title}${picks}`;
+    })
+    .filter(Boolean)
+    .join(' + ');

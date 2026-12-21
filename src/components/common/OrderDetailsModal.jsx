@@ -4,7 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, MapPin, Pencil, Save, Loader2, RotateCcw, Phone, AlertTriangle } from 'lucide-react';
 import OrderOriginBadge from '../orders/OrderOriginBadge';
 import OrderItemsEditor from '../orders/OrderItemsEditor';
-import { toEditableItems, toItemsPayload, itemsSubtotal, itemsError } from '../orders/orderItems';
+import { toEditableItems, toItemsPayload, itemsSubtotal, itemsError, itemsForCopy } from '../orders/orderItems';
+import CopyButton from './CopyButton';
 import { formatCurrency, formatDateTime, formatPhone } from '../../utils/format';
 import useScrollLock from '../../hooks/useScrollLock';
 import CustomSelect from './CustomSelect';
@@ -157,10 +158,18 @@ const SHIPPING_METHOD_OPTIONS = [
 const inputClass = 'w-full px-3 py-2 text-sm border-2 border-gray-200 rounded-lg bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 transition-all duration-200 placeholder:text-gray-400';
 
 // Display field row — view mode
-const ViewRow = ({ label, value, valueClass = 'font-semibold text-gray-900' }) => (
+// `copy`: what the « Copier » button next to the value is about (« le nom »); no button without it
+const ViewRow = ({ label, value, valueClass = 'font-semibold text-gray-900', copy }) => (
   <div className="flex flex-col xs:flex-row xs:justify-between xs:items-center gap-1 xs:gap-4">
     <span className="text-sm text-gray-500 flex-shrink-0">{label}</span>
-    <span className={`text-sm break-words xs:text-right ${valueClass}`}>{value || 'N/A'}</span>
+    {copy && value ? (
+      <span className="flex items-center gap-2 min-w-0 xs:justify-end">
+        <span className={`text-sm break-words xs:text-right min-w-0 ${valueClass}`}>{value}</span>
+        <CopyButton text={value} what={copy} />
+      </span>
+    ) : (
+      <span className={`text-sm break-words xs:text-right ${valueClass}`}>{value || 'N/A'}</span>
+    )}
   </div>
 );
 
@@ -352,6 +361,7 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
   const shippingCost = (editing ? form.shippingCost : order.shippingCost) || 0;
   const subtotal = editing && itemsChanged ? itemsSubtotal(items) : (order.total || order.totalAmount || 0) - (order.shippingCost || 0);
   const total = subtotal + shippingCost;
+  const itemsText = itemsForCopy(order?.items || order?.orderItems);
 
   const modalContent = (
     <AnimatePresence>
@@ -447,18 +457,21 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                         </>
                       ) : (
                         <>
-                          <ViewRow label="Nom complet" value={order.customer || order.fullName} valueClass="font-bold text-gray-900" />
+                          <ViewRow label="Nom complet" value={order.customer || order.fullName} valueClass="font-bold text-gray-900" copy="le nom" />
                           <div className="border-t border-gray-200" />
                           <div className="flex flex-col xs:flex-row xs:justify-between xs:items-center gap-1 xs:gap-4">
                             <span className="text-sm text-gray-500 flex-shrink-0">Téléphone</span>
                             {order.phone ? (
-                              <a
-                                href={`tel:${order.phone}`}
-                                className="flex items-center gap-2.5 text-[1.7rem] sm:text-3xl leading-tight font-extrabold text-gray-900 tabular-nums whitespace-nowrap hover:text-blue-600 transition-colors self-start xs:self-auto"
-                              >
-                                <Phone className="w-6 h-6 text-blue-600 flex-shrink-0" aria-hidden="true" />
-                                {formatPhone(order.phone)}
-                              </a>
+                              <div className="flex items-center gap-2.5 flex-wrap self-start xs:self-auto xs:justify-end">
+                                <a
+                                  href={`tel:${order.phone}`}
+                                  className="flex items-center gap-2.5 text-[1.7rem] sm:text-3xl leading-tight font-extrabold text-gray-900 tabular-nums whitespace-nowrap hover:text-blue-600 transition-colors"
+                                >
+                                  <Phone className="w-6 h-6 text-blue-600 flex-shrink-0" aria-hidden="true" />
+                                  {formatPhone(order.phone)}
+                                </a>
+                                <CopyButton text={formatPhone(order.phone).replace(/\s/g, '')} what="le téléphone" />
+                              </div>
                             ) : (
                               <span className="text-sm font-semibold text-gray-900">N/A</span>
                             )}
@@ -575,13 +588,13 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                         </>
                       ) : (
                         <>
-                          <ViewRow label="Wilaya" value={order.wilaya} valueClass="font-bold text-gray-900" />
+                          <ViewRow label="Wilaya" value={order.wilaya} valueClass="font-bold text-gray-900" copy="la wilaya" />
                           <div className="border-t border-gray-200" />
-                          <ViewRow label="Ville" value={order.city} valueClass="font-bold text-gray-900" />
+                          <ViewRow label="Ville" value={order.city} valueClass="font-bold text-gray-900" copy="la ville" />
                           {order.streetAddress && (
                             <>
                               <div className="border-t border-gray-200" />
-                              <ViewRow label="Adresse" value={order.streetAddress} />
+                              <ViewRow label="Adresse" value={order.streetAddress} copy="l'adresse" />
                             </>
                           )}
                           <div className="border-t border-gray-200" />
@@ -644,16 +657,19 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                 <div ref={itemsRef} className="mt-5 lg:mt-6 scroll-mt-4">
                   <div className="flex items-center justify-between gap-3 mb-3">
                     <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider">Articles commandés</h3>
-                    {onSaveOrder && !editing && !itemsLocked && (
-                      <button
-                        type="button"
-                        onClick={editItems}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        Modifier les articles
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2 flex-wrap justify-end">
+                      {!editing && itemsText && <CopyButton text={itemsText} what="les articles" />}
+                      {onSaveOrder && !editing && !itemsLocked && (
+                        <button
+                          type="button"
+                          onClick={editItems}
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Modifier les articles
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {editing && hasParcel && !itemsLocked && (
@@ -753,8 +769,13 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                             </td>
                           </tr>
                           <tr className="border-t-2 border-gray-200">
-                            <td colSpan="5" className="px-4 lg:px-5 py-3 text-base font-bold text-gray-900 text-right">Montant total</td>
-                            <td className="px-4 lg:px-5 py-3 text-base font-extrabold text-blue-600 text-right">
+                            <td colSpan="5" className="px-4 lg:px-5 py-3 text-base font-bold text-gray-900 text-right">
+                              <span className="inline-flex items-center gap-3">
+                                <CopyButton text={Math.round(total)} what="le montant total" />
+                                Montant total
+                              </span>
+                            </td>
+                            <td className="px-4 lg:px-5 py-3 text-base font-extrabold text-blue-600 text-right whitespace-nowrap">
                               {formatCurrency(total)}
                             </td>
                           </tr>
@@ -827,8 +848,11 @@ const OrderDetailsModal = ({ isOpen, onClose, order, onSaveOrder }) => {
                       </div>
                       <div className="border-t-2 border-gray-300 pt-2 flex justify-between items-center">
                         <span className="text-sm font-bold text-gray-900">Montant total</span>
-                        <span className="text-sm font-extrabold text-blue-600">
-                          {formatCurrency(total)}
+                        <span className="flex items-center gap-2">
+                          <span className="text-sm font-extrabold text-blue-600">
+                            {formatCurrency(total)}
+                          </span>
+                          <CopyButton text={Math.round(total)} what="le montant total" />
                         </span>
                       </div>
                     </div>
